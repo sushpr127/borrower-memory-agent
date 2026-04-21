@@ -1,0 +1,21 @@
+# Environment
+.env
+venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Node
+frontend/node_modules/
+frontend/build/
+
+# Data (too large, regeneratable)
+data/transcripts/
+data/transcripts_v2/
+data/signals/
+data/results/
+
+# Python cache
+*.egg-info/
+dist/
+.pytest_cache/
