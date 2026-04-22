@@ -2,24 +2,17 @@ import os
 import json
 from graph.workflow import app
 
-def load_transcripts():
-    """Load all transcripts — v1 first, then v2"""
+def load_transcripts(directory, conversation_number):
     transcripts = []
-    
-    # load v2 transcripts (second conversations)
-    transcript_dir = "data/transcripts_v2"
-    for filename in sorted(os.listdir(transcript_dir)):
+    for filename in sorted(os.listdir(directory)):
         if filename.endswith(".json"):
-            with open(os.path.join(transcript_dir, filename)) as f:
+            with open(os.path.join(directory, filename)) as f:
                 data = json.load(f)
-                data["conversation_number"] = 2
+                data["conversation_number"] = conversation_number
                 transcripts.append(data)
-    
     return transcripts
 
-def run_pipeline(transcript_data: dict, conversation_number: int = 1):
-    """Run one borrower through the full agentic pipeline."""
-    
+def run_pipeline(transcript_data, conversation_number):
     initial_state = {
         "borrower_id": transcript_data["borrower_id"],
         "borrower_name": transcript_data["borrower_name"],
@@ -32,58 +25,36 @@ def run_pipeline(transcript_data: dict, conversation_number: int = 1):
     }
 
     print(f"\n{'='*60}")
-    print(f"Processing: {transcript_data['borrower_name']}")
-    print(f"Loan: ₹{transcript_data['loan_amount']} | Missed EMIs: {transcript_data['missed_emis']}")
+    print(f"Processing: {transcript_data['borrower_name']} — Conversation {conversation_number}")
     print(f"{'='*60}")
 
     final_state = app.invoke(initial_state)
 
-    # print final summary
     print(f"\n{'─'*60}")
-    print(f"✅ FINAL SUMMARY — {final_state['borrower_name']}")
-    print(f"{'─'*60}")
-    print(f"Borrower type    : {final_state.get('borrower_type')}")
-    print(f"Resolution       : {final_state.get('resolution')}")
-    print(f"Trust score      : {final_state.get('trust_score')}/10")
-    print(f"Risk flag        : {final_state.get('risk_flag')}")
-    print(f"Promise kept rate: {final_state.get('promise_kept_rate', 0) * 100}%")
-    print(f"Next action      : {final_state.get('next_action')}")
-    print(f"Urgency          : {final_state.get('urgency')}")
-    print(f"Overall score    : {final_state.get('overall_score')}/10")
-    print(f"Eval notes       : {final_state.get('eval_notes')}")
-    
+    print(f"✅ {final_state['borrower_name']} | {final_state.get('resolution')} | trust: {final_state.get('trust_score')}/10 | risk: {final_state.get('risk_flag')}")
+    print(f"   Next: {final_state.get('next_action')} ({final_state.get('urgency')})")
+
     return final_state
 
 def main():
-    print("🚀 Riverline Borrower Memory Agent — Starting...")
-    
-    transcripts = load_transcripts()
-    print(f"Found {len(transcripts)} transcripts to process\n")
-    
-    results = []
-    for i, transcript in enumerate(transcripts):
-        result = run_pipeline(transcript, conversation_number=1)
-        results.append(result)
-    
-    # save all results
+    print("🚀 Borrower Memory Agent — Starting...\n")
+
+    # Round 1 — first conversations
+    print("📋 ROUND 1 — First Conversations")
+    round1 = load_transcripts("data/transcripts", 1)
+    for t in round1:
+        run_pipeline(t, conversation_number=1)
+
+    # Round 2 — follow up conversations
+    print("\n\n📋 ROUND 2 — Follow Up Conversations")
+    round2 = load_transcripts("data/transcripts_v2", 2)
+    for t in round2:
+        run_pipeline(t, conversation_number=2)
+
+    # save summary
     os.makedirs("data/results", exist_ok=True)
-    with open("data/results/run_summary.json", "w") as f:
-        summary = [{
-            "borrower_name": r["borrower_name"],
-            "borrower_type": r.get("borrower_type"),
-            "resolution": r.get("resolution"),
-            "trust_score": r.get("trust_score"),
-            "risk_flag": r.get("risk_flag"),
-            "next_action": r.get("next_action"),
-            "urgency": r.get("urgency"),
-            "overall_score": r.get("overall_score"),
-            "eval_notes": r.get("eval_notes")
-        } for r in results]
-        json.dump(summary, f, indent=2)
-    
     print(f"\n{'='*60}")
-    print(f"✅ All {len(results)} borrowers processed")
-    print(f"📁 Summary saved to data/results/run_summary.json")
+    print(f"✅ All borrowers processed across 2 rounds")
     print(f"{'='*60}")
 
 if __name__ == "__main__":
